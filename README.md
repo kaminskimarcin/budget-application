@@ -21,7 +21,7 @@ Budget Application to webowa aplikacja do zarządzania budżetem osobistym. Uży
 | Frontend | React 19 (Vite), Bootstrap 5; w chmurze pliki statyczne w Cloud Storage za HTTPS Load Balancerem |
 | Backend | Java 21, Spring Boot 4 (Spring Web MVC, Spring Data JPA, Bean Validation, Actuator), Flyway |
 | Baza danych | PostgreSQL 16 (kontener Docker na VM w podsieci prywatnej) |
-| Chmura | Google Cloud Platform (VPC, Cloud Load Balancing + Google-managed SSL, Cloud Run, Cloud Storage, Compute Engine, Cloud NAT, Artifact Registry, Secret Manager) |
+| Chmura | Google Cloud Platform (VPC, Cloud Load Balancing + Google-managed SSL, Cloud Run, Cloud Storage, Compute Engine, Cloud NAT, Artifact Registry, Secret Manager, Cloud Logging, Cloud Monitoring, Cloud Billing Budgets) |
 | IaC | Terraform |
 | CI/CD | GitHub Actions |
 | Kontrola wersji | Git + GitHub |
@@ -107,7 +107,7 @@ Zasada najmniejszych uprawnień: żaden zasób nie ma szerszego dostępu do siec
 |---|---|---|---|---|---|
 | Web | `budget-https-rule` (Load Balancer) | TCP 443 (TLS 1.2+, polityka `budget-ssl-policy` MODERN) | 0.0.0.0/0 | `budget-https-proxy` → bucket / Cloud Run | allow |
 | Web | `budget-http-rule` + `budget-http-redirect` | TCP 80 | 0.0.0.0/0 | odpowiedź 301 na `https://` | redirect |
-| API | ingress Cloud Run `internal-and-cloud-load-balancing` | HTTPS `/api/*`, `/actuator/health`, `/actuator/info` | tylko Load Balancer | `budget-api` | allow |
+| API | ingress Cloud Run `internal-and-cloud-load-balancing` | HTTPS `/api/*`, `/health`, `/actuator/health`, `/actuator/info` | tylko Load Balancer | `budget-api` | allow |
 | API | ingress Cloud Run | dowolny | Internet bezpośrednio na `*.run.app` | `budget-api` | deny (404) |
 | Web | `budget-vpc-allow-web-http-https` | TCP 80, 443 | tylko Load Balancer Google 130.211.0.0/22, 35.191.0.0/16 | tag `web` (VM w podsieci publicznej) | allow |
 | API | `budget-vpc-allow-api-from-web` | TCP 8080 | 10.0.1.0/24 (podsieć Web) | tag `api` (VM w podsieci API) | allow |
@@ -241,7 +241,90 @@ Każdy błąd ma ten sam format. Przykład `400 Bad Request`:
 | 405 Method Not Allowed | metoda HTTP nieobsługiwana dla adresu |
 | 500 Internal Server Error | nieoczekiwany błąd serwera (np. brak połączenia z bazą) |
 
-Healthcheck: `GET /actuator/health` → `{"status":"UP"}`.
+Healthcheck: `GET /health` (sprawdza też połączenie z bazą, opis w sekcji Monitoring i FinOps) oraz `GET /actuator/health`.
+
+---
+
+## 📈 Monitoring i FinOps
+
+Cała konfiguracja jest w skrypcie `deploy/setup-monitoring-gcp.sh` (uruchamiany w Cloud Shell, można go puścić ponownie, bo usuwa i odtwarza własne zasoby) oraz w `.github/workflows/deploy.yml` (sondy Cloud Run i healthcheck po wdrożeniu).
+
+### Alert budżetowy (Cloud Billing → Budgets & alerts)
+
+| Parametr | Wartość |
+|---|---|
+| Nazwa | `Budget Companions - limit miesieczny` |
+| Zakres | tylko projekt `budget-companions`, okres: miesiąc kalendarzowy |
+| Kwota bazowa | 10 USD (40 PLN, jeśli konto rozliczeniowe jest w złotówkach), zmienna `BUDGET_AMOUNT` |
+| Próg 50% | ostrzeżenie informacyjne (faktyczne koszty) |
+| Próg 80% | ostrzeżenie krytyczne, przegląd aktywnych zasobów (faktyczne koszty) |
+| Próg 100% | alert natychmiastowy (faktyczne koszty) oraz osobny próg 100% dla prognozy na koniec miesiąca |
+| Powiadomienia | e-mail do administratorów konta rozliczeniowego oraz kanały e-mail Cloud Monitoring z `ALERT_EMAILS` (PM i członkowie zespołu, adresy rozdzielone przecinkiem) |
+
+Co robimy po alercie 80%: sprawdzamy raport Billing → Reports wg usług, zatrzymujemy VM, których nie używamy (`gcloud compute instances stop ...`), a po prezentacji usuwamy HTTPS Load Balancer, który jest największą pozycją kosztów.
+
+### Endpoint `/health`
+
+`GET https://<APP_DOMAIN>/health` (lokalnie `http://localhost:8080/health`) wykonuje zapytanie `SELECT 1` w PostgreSQL i mierzy czas odpowiedzi bazy. Kod: `HealthController` → `HealthService` (JdbcTemplate) → `HealthResponse` (DTO). Odpowiedź ma nagłówek `Cache-Control: no-store`, a połączenie z bazą ma limit 5 s (`spring.datasource.hikari.connection-timeout`).
+
+| Sytuacja | Kod HTTP | Treść |
+|---|---|---|
+| aplikacja i baza działają | 200 OK | `{"status":"UP","version":"<sha>","timestamp":"...","database":{"status":"UP","responseTimeMs":3}}` |
+| brak połączenia z bazą | 503 Service Unavailable | `{"status":"DOWN",...,"database":{"status":"DOWN","error":"SocketTimeoutException"}}` + wpis ERROR w logach |
+
+Gdzie `/health` jest używany:
+
+| Mechanizm | Konfiguracja |
+|---|---|
+| Cloud Run startup probe | `httpGet.path=/health`, co 5 s, do 24 prób: nowa rewizja dostaje ruch dopiero, gdy łączy się z bazą |
+| Cloud Run liveness probe | `httpGet.path=/health`, co 30 s, restart kontenera po 3 błędach |
+| Uptime check `budget-health` | `https://<APP_DOMAIN>/health` co 5 min z 3 regionów (Europa, Iowa, Wirginia), wymaga 200 i `"status":"UP"` |
+| Healthcheck w CD | po każdym wdrożeniu `status`, `database.status` = `UP` i `version` = SHA commita |
+
+### Logi (Cloud Logging)
+
+| Źródło | Jak trafia do Cloud Logging | Filtr w Logs Explorer |
+|---|---|---|
+| Backend (Cloud Run) | stdout kontenera w formacie JSON (`LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash`, pole `level` zmienione na `severity`) | `resource.type="cloud_run_revision" resource.labels.service_name="budget-api"` |
+| Żądania HTTP do API | logi żądań Cloud Run (metoda, URL, status, czas) | `resource.type="cloud_run_revision" logName:"run.googleapis.com%2Frequests"` |
+| Baza danych (PostgreSQL na VM) | sterownik logów Dockera `gcplogs` (konto VM ma rolę `roles/logging.logWriter`), PostgreSQL loguje połączenia i zapytania dłuższe niż 500 ms | `resource.type="gce_instance" logName:"gcplogs-docker-driver"` |
+| Load Balancer | logi żądań HTTPS do backendu API (`--enable-logging` na `budget-api-backend`) | `resource.type="http_load_balancer"` |
+| Tylko błędy | | `severity>=ERROR` |
+
+Dzięki temu logi aplikacji i bazy są dostępne w konsoli bez logowania się przez SSH na maszynę. Retencja: domyślne 30 dni w buckecie `_Default`, w ramach darmowego limitu 50 GiB miesięcznie.
+
+### Dashboard (Cloud Monitoring)
+
+Dashboard `Budget Application - monitoring` jest zapisany jako kod w `deploy/monitoring/dashboard.json`:
+
+| Kafelek | Metryka |
+|---|---|
+| Żądania HTTP do API wg kodu (2xx / 4xx / 5xx) | `run.googleapis.com/request_count` wg `response_code_class` |
+| Czas odpowiedzi API (ms), średnia i p95 | `run.googleapis.com/request_latencies` |
+| Cloud Run: użycie CPU i RAM | `run.googleapis.com/container/cpu/utilizations`, `container/memory/utilizations` |
+| VM bazy: użycie CPU | `compute.googleapis.com/instance/cpu/utilization` dla `budget-db-1` |
+| Liczba instancji Cloud Run | `run.googleapis.com/container/instance_count` |
+| Load Balancer: żądania wg kodu | `loadbalancing.googleapis.com/https/request_count` |
+| Uptime `/health`: dostępność i czas odpowiedzi z każdej lokalizacji | `monitoring.googleapis.com/uptime_check/*` |
+| Ostrzeżenia i błędy w logach | panel logów `severity>=WARNING` z Cloud Run i VM |
+
+Polityki alertów (e-mail na te same kanały co budżet):
+
+| Polityka | Warunek |
+|---|---|
+| `Budget API - /health niedostepny` | uptime check nie przechodzi w więcej niż 1 lokalizacji przez 5 min |
+| `Budget API - bledy 5xx` | ponad 5 odpowiedzi 5xx z `budget-api` w ciągu 5 min |
+
+### Koszty i optymalizacja
+
+| Zasób | Ustawienie oszczędnościowe |
+|---|---|
+| Cloud Run `budget-api` | `min-instances 0`, `max-instances 1`, 1 vCPU / 512 MiB: płacimy tylko za czas obsługi żądań, mieści się w darmowym limicie |
+| VM `budget-db-1` | `e2-micro`, dysk 10 GB, brak publicznego IP |
+| VM `budget-web-1`, `budget-api-1` | zatrzymane od Bloku 08 (zastąpione przez Cloud Storage i Cloud Run) |
+| Artifact Registry | polityka czyszczenia: zostają 3 ostatnie obrazy |
+| HTTPS Load Balancer | ok. 18 USD / mies., usuwany po prezentacji projektu (komendy w `docs/blok09`) |
+| Cloud Logging / Monitoring | logi i metryki GCP w darmowym limicie, uptime check co 5 min zamiast co 1 min |
 
 ---
 
@@ -302,9 +385,10 @@ Jednorazowo w Cloud Shell (jako właściciel projektu):
 cd backend && bash deploy/deploy-db.sh && cd ..
 bash deploy/setup-cd-gcp.sh
 bash deploy/setup-https-gcp.sh
+ALERT_EMAILS=<adres e-mail> bash deploy/setup-monitoring-gcp.sh
 ```
 
-`setup-cd-gcp.sh` tworzy konta usługowe, OIDC dla GitHub Actions, Artifact Registry i bucket. `setup-https-gcp.sh` usuwa reguły zapory otwierające porty zarządcze i bazodanowe dla 0.0.0.0/0, tworzy HTTPS Load Balancer z certyfikatem Google, przekierowanie HTTP → HTTPS i ogranicza ruch do Cloud Run tylko do Load Balancera. Na końcu wypisuje domenę do zmiennej `APP_DOMAIN` w GitHub.
+`setup-cd-gcp.sh` tworzy konta usługowe, OIDC dla GitHub Actions, Artifact Registry i bucket. `setup-https-gcp.sh` usuwa reguły zapory otwierające porty zarządcze i bazodanowe dla 0.0.0.0/0, tworzy HTTPS Load Balancer z certyfikatem Google, przekierowanie HTTP → HTTPS i ogranicza ruch do Cloud Run tylko do Load Balancera. Na końcu wypisuje domenę do zmiennej `APP_DOMAIN` w GitHub. `setup-monitoring-gcp.sh` tworzy alert budżetowy, kanały e-mail, wysyłanie logów bazy do Cloud Logging, uptime check `/health`, polityki alertów i dashboard.
 
 Kolejne wdrożenia robi workflow `CD Deploy to GCP` po każdym merge do `main`: CI → Cloud Run → Cloud Storage → healthcheck (HTTPS, wersja, przekierowanie, blokada bezpośredniego dostępu do Cloud Run).
 
@@ -317,7 +401,7 @@ budget-application/
 ├── .github/workflows/         # ci.yml (CI + skanery), deploy.yml (CD do GCP), codeql.yml
 ├── backend/                   # API – Java 21, Spring Boot (opis w backend/README.md)
 ├── config/                    # Szablony konfiguracji środowisk
-├── deploy/                    # Skrypty GCP: OIDC/CD i HTTPS Load Balancer
+├── deploy/                    # Skrypty GCP: OIDC/CD, HTTPS Load Balancer, monitoring (dashboard w deploy/monitoring)
 ├── docs/                      # Dokumentacja i sprawozdania z bloków
 ├── frontend/                  # Interfejs użytkownika – React (opis w frontend/README.md)
 ├── terraform/                 # Sieć VPC, podsieci i firewall w GCP

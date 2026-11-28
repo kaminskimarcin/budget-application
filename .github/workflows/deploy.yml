@@ -75,11 +75,13 @@ jobs:
             --network-tags api \
             --vpc-egress private-ranges-only \
             --ingress internal-and-cloud-load-balancing \
-            --set-env-vars "DB_HOST=$DB_HOST,DB_NAME=$DB_NAME,DB_USER=$DB_USER,CORS_ALLOWED_ORIGINS=$WEB_ORIGIN,APP_VERSION=$GITHUB_SHA" \
+            --set-env-vars "DB_HOST=$DB_HOST,DB_NAME=$DB_NAME,DB_USER=$DB_USER,CORS_ALLOWED_ORIGINS=$WEB_ORIGIN,APP_VERSION=$GITHUB_SHA,LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash" \
             --set-secrets "DB_PASSWORD=$DB_SECRET:latest" \
             --cpu 1 \
             --memory 512Mi \
             --cpu-boost \
+            --startup-probe "httpGet.path=/health,initialDelaySeconds=10,periodSeconds=5,timeoutSeconds=5,failureThreshold=24" \
+            --liveness-probe "httpGet.path=/health,periodSeconds=30,timeoutSeconds=5,failureThreshold=3" \
             --min-instances 0 \
             --max-instances 1 \
             --allow-unauthenticated \
@@ -143,10 +145,13 @@ jobs:
       - name: API health via HTTPS load balancer
         run: |
           for i in $(seq 1 12); do
-            curl -fsS "$WEB_ORIGIN/actuator/health" | grep -q '"status":"UP"' && break
+            curl -fsS "$WEB_ORIGIN/health" | grep -q '"status":"UP"' && break
             sleep 10
           done
-          curl -fsS "$WEB_ORIGIN/actuator/health"
+          curl -fsS "$WEB_ORIGIN/health" | tee health.json
+          test "$(jq -r .status health.json)" = "UP"
+          test "$(jq -r .database.status health.json)" = "UP"
+          test "$(jq -r .version health.json)" = "$GITHUB_SHA"
 
       - name: API version
         run: |
