@@ -70,7 +70,7 @@ pathMatchers:
 - name: app
   defaultService: $BASE/backendBuckets/$WEB_BACKEND
   pathRules:
-  - paths: ['/api', '/api/*', '/actuator/health', '/actuator/info']
+  - paths: ['/api', '/api/*', '/health', '/actuator/health', '/actuator/info']
     service: $BASE/backendServices/$API_BACKEND
 YAML
 gcloud compute url-maps import "$HTTPS_MAP" --global --source="$MAP_FILE" --quiet
