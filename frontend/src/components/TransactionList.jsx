@@ -6,16 +6,18 @@ function TransactionRow({ transaction, onEdit, onDelete }) {
   return (
     <tr data-testid="transaction-row">
       <td className="text-nowrap text-body-secondary small">{formatDate(transaction.date)}</td>
-      <td>
-        <div className="d-flex align-items-center gap-2">
+      <td className="tx-desc">
+        <div className="d-flex align-items-center gap-2 min-w-0">
           <span className={`tx-icon ${income ? 'tx-income' : 'tx-expense'}`} aria-hidden="true">
             {income ? '↗' : '↘'}
           </span>
-          <span className="fw-medium">{transaction.description}</span>
+          <span className="fw-medium text-break-any">{transaction.description}</span>
         </div>
       </td>
       <td>
-        <span className="badge rounded-pill category-badge">{transaction.category}</span>
+        <span className="badge rounded-pill category-badge" title={transaction.category}>
+          {transaction.category}
+        </span>
       </td>
       <td className={`text-end text-nowrap fw-semibold ${income ? 'text-success' : 'text-danger'}`}>
         {income ? '+' : ''}

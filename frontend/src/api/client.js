@@ -1,4 +1,5 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const REQUEST_TIMEOUT_MS = 15000;
 
 export class ApiError extends Error {
   constructor(status, message, fieldErrors) {
@@ -22,8 +23,13 @@ async function request(method, path, body) {
       method,
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    if (!navigator.onLine) throw new ApiError(0, 'Brak połączenia z internetem.');
+    if (err?.name === 'TimeoutError') {
+      throw new ApiError(0, `Serwer nie odpowiedział w ciągu ${REQUEST_TIMEOUT_MS / 1000} s.`);
+    }
     throw new ApiError(0, 'Brak połączenia z serwerem API.');
   }
 

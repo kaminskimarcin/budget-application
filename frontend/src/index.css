@@ -146,13 +146,37 @@ body {
 }
 
 .category-badge {
+  display: inline-block;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
   color: var(--bs-emphasis-color);
   background-color: var(--bs-secondary-bg);
   font-weight: 500;
 }
 
+.text-break-any {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.tx-desc {
+  min-width: 12rem;
+  max-width: 28rem;
+}
+
 .min-w-0 {
   min-width: 0;
+}
+
+.error-view {
+  border-top: 3px solid var(--bs-danger);
+}
+
+.error-view-hint {
+  max-width: 32rem;
 }
 
 .empty-state {

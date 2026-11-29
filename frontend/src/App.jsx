@@ -1,4 +1,6 @@
 import AppNavbar from './components/AppNavbar';
+import ErrorBoundary from './components/ErrorBoundary';
+import OfflineBanner from './components/OfflineBanner';
 import { useHashRoute } from './hooks/useHashRoute';
 import { useTheme } from './hooks/useTheme';
 import BudgetsPage from './pages/BudgetsPage';
@@ -24,8 +26,11 @@ function App() {
   return (
     <>
       <AppNavbar routes={routes} activePath={route.path} theme={theme} onToggleTheme={toggleTheme} version={appVersion} />
+      <OfflineBanner />
       <main className="container pb-5">
-        <ActivePage key={route.path} />
+        <ErrorBoundary key={route.path}>
+          <ActivePage />
+        </ErrorBoundary>
       </main>
       <footer className="container pb-4 small text-body-secondary text-center">
         Budget Companions · {currentYear}

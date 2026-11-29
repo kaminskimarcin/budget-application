@@ -1,3 +1,5 @@
+import ErrorView from './ErrorView';
+
 function PageState({ loading, error, hasData, onRetry }) {
   if (loading && !hasData) {
     return (
@@ -14,11 +16,14 @@ function PageState({ loading, error, hasData, onRetry }) {
       </div>
     );
   }
+  if (error && !hasData) {
+    return <ErrorView error={error} onRetry={onRetry} retrying={loading} />;
+  }
   if (error) {
     return (
-      <div className="alert alert-danger d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <span>Nie udało się pobrać danych: {error}</span>
-        <button type="button" className="btn btn-sm btn-outline-danger" onClick={onRetry} disabled={loading}>
+      <div className="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+        <span className="text-break-any">Nie udało się odświeżyć danych: {error.message}. Widzisz ostatnio pobrane dane.</span>
+        <button type="button" className="btn btn-sm btn-outline-warning" onClick={onRetry} disabled={loading}>
           Spróbuj ponownie
         </button>
       </div>

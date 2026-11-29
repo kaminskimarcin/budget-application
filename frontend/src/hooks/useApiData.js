@@ -12,7 +12,7 @@ export function useApiData(loader) {
           setData(result);
           setError(null);
         })
-        .catch((err) => setError(err.message))
+        .catch((err) => setError({ status: err.status ?? -1, message: err.message }))
         .finally(() => setLoading(false)),
     [loader],
   );
@@ -25,6 +25,12 @@ export function useApiData(loader) {
     setLoading(true);
     return load();
   }, [load]);
+
+  useEffect(() => {
+    if (!error) return undefined;
+    window.addEventListener('online', reload);
+    return () => window.removeEventListener('online', reload);
+  }, [error, reload]);
 
   return { data, error, loading, reload };
 }

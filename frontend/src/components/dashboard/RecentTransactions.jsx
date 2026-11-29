@@ -13,7 +13,7 @@ function RecentTransactions({ transactions }) {
           </span>
           <div className="flex-grow-1 min-w-0">
             <div className="fw-medium text-truncate">{t.description}</div>
-            <div className="small text-body-secondary">
+            <div className="small text-body-secondary text-truncate">
               {formatDate(t.date)} · {t.category}
             </div>
           </div>
