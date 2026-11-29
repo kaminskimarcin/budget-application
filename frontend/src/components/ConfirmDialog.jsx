@@ -21,7 +21,7 @@ function ConfirmDialog({ title, message, onConfirm, onCancel }) {
               <h5 className="modal-title">{title}</h5>
               <button type="button" className="btn-close" aria-label="Zamknij" onClick={onCancel} disabled={busy} />
             </div>
-            <div className="modal-body">{message}</div>
+            <div className="modal-body text-break-any">{message}</div>
             <div className="modal-footer">
               <button type="button" className="btn btn-outline-secondary" onClick={onCancel} disabled={busy}>
                 Anuluj

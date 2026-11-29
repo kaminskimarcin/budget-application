@@ -12,9 +12,11 @@ function BudgetAlerts({ budgets }) {
     <ul className="list-unstyled mb-0 d-grid gap-3">
       {watched.map((budget) => (
         <li key={budget.id}>
-          <div className="d-flex justify-content-between small mb-1">
-            <span className="fw-semibold">{budget.category}</span>
-            <span className={`text-${BUDGET_TONES[budget.status].tone}-emphasis`}>
+          <div className="d-flex justify-content-between gap-2 small mb-1">
+            <span className="fw-semibold text-truncate min-w-0" title={budget.category}>
+              {budget.category}
+            </span>
+            <span className={`text-nowrap text-${BUDGET_TONES[budget.status].tone}-emphasis`}>
               {currency.format(budget.spent)} / {currency.format(budget.limit)}
             </span>
           </div>
