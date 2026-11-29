@@ -18,8 +18,8 @@ function GoalCard({ goal, onEdit, onDelete }) {
     <div className={`card h-100 accent-card accent-${tone}`}>
       <div className="card-body">
         <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
-          <div>
-            <h3 className="h5 fw-semibold mb-0">{goal.name}</h3>
+          <div className="min-w-0">
+            <h3 className="h5 fw-semibold mb-0 text-break-any">{goal.name}</h3>
             <div className="small text-body-secondary">do {formatDate(goal.deadline)}</div>
           </div>
           <span className={`badge rounded-pill text-bg-${tone}`}>{label}</span>

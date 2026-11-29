@@ -8,8 +8,8 @@ function BudgetCard({ budget, onEdit, onDelete }) {
   return (
     <div className={`card h-100 accent-card accent-${tone}`}>
       <div className="card-body">
-        <div className="d-flex justify-content-between align-items-start mb-3">
-          <h3 className="h6 fw-semibold mb-0">{budget.category}</h3>
+        <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+          <h3 className="h6 fw-semibold mb-0 min-w-0 text-break-any">{budget.category}</h3>
           <span className={`badge rounded-pill text-bg-${tone}`}>{label}</span>
         </div>
         <div className="d-flex align-items-baseline gap-1 mb-2">
