@@ -58,7 +58,13 @@ function TransactionsPage() {
           Eksport CSV
         </button>
         {!crud.form && (
-          <button type="button" className="btn btn-primary" onClick={crud.openCreate} disabled={!transactions}>
+          <button
+            type="button"
+            className="btn btn-primary"
+            data-testid="add-transaction"
+            onClick={crud.openCreate}
+            disabled={!transactions}
+          >
             + Dodaj transakcję
           </button>
         )}

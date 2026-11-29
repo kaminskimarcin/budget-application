@@ -186,3 +186,10 @@ jobs:
             echo "| Web | $WEB_ORIGIN/ | ${GITHUB_SHA::7} |"
             echo "| App | $WEB_ORIGIN/api | ${GITHUB_SHA::7} |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e-tests:
+    name: E2E
+    needs: healthcheck
+    uses: ./.github/workflows/e2e.yml
+    with:
+      app_url: https://${{ vars.APP_DOMAIN }}

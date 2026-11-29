@@ -4,7 +4,7 @@ function TransactionRow({ transaction, onEdit, onDelete }) {
   const income = transaction.amount > 0;
 
   return (
-    <tr>
+    <tr data-testid="transaction-row">
       <td className="text-nowrap text-body-secondary small">{formatDate(transaction.date)}</td>
       <td>
         <div className="d-flex align-items-center gap-2">
@@ -45,7 +45,7 @@ function TransactionRow({ transaction, onEdit, onDelete }) {
 
 function TransactionList({ transactions, onEdit, onDelete }) {
   return (
-    <div className="card overflow-hidden">
+    <div className="card overflow-hidden" data-testid="transaction-list">
       <div className="table-responsive">
         <table className="table table-hover align-middle mb-0 tx-table">
           <thead>

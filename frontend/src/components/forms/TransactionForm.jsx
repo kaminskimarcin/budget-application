@@ -37,7 +37,7 @@ function TransactionForm({ transaction, categories, onSubmit, onCancel }) {
   });
 
   return (
-    <form className="row g-3" noValidate onSubmit={handleSubmit}>
+    <form className="row g-3" noValidate onSubmit={handleSubmit} data-testid="transaction-form">
       <FormField
         label="Typ"
         name="type"
