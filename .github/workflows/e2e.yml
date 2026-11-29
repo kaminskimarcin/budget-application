@@ -1,0 +1,81 @@
+name: E2E Tests
+
+on:
+  workflow_call:
+    inputs:
+      app_url:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: Adres aplikacji (puste = https://APP_DOMAIN)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  e2e-tests:
+    name: API + E2E tests (headless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: true
+      LIVE_APP_URL: ${{ inputs.app_url || format('https://{0}', vars.APP_DOMAIN) }}
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Install dependencies and Playwright browser
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: API integration tests (Supertest)
+        run: npm run test:api
+
+      - name: E2E UI tests (Playwright, headless)
+        if: success() || failure()
+        run: npm run test:e2e
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            tests/playwright-report/
+            tests/reports/
+          retention-days: 14
+
+      - name: Upload screenshots and videos
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failures
+          path: tests/test-results/
+          retention-days: 14
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Testy po wdrożeniu"
+            echo ""
+            echo "| Zestaw | Raport |"
+            echo "|---|---|"
+            echo "| API (Supertest) | reports/api-junit.xml |"
+            echo "| E2E (Playwright) | playwright-report/index.html |"
+            echo ""
+            echo "Adres: $LIVE_APP_URL"
+          } >> "$GITHUB_STEP_SUMMARY"

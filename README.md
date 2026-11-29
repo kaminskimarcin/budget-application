@@ -328,6 +328,82 @@ Polityki alertów (e-mail na te same kanały co budżet):
 
 ---
 
+## 🧪 Testy integracyjne i E2E
+
+Testy uruchamiane z zewnątrz na działającej aplikacji są w katalogu `tests/` (osobny `package.json`, niezależny od frontendu). Adres aplikacji podaje się w zmiennej `LIVE_APP_URL`, więc te same testy działają lokalnie i na produkcji w chmurze.
+
+| Poziom | Narzędzie | Gdzie | Co sprawdza |
+|---|---|---|---|
+| Unit | Vitest, JUnit + MockMvc | `frontend/src/**/*.test.js`, `backend/src/test` | logika domenowa frontendu, walidacja, kontrolery |
+| Integracja API | Vitest + Supertest | `tests/api/*.test.js` | statusy HTTP, nagłówek `Content-Type: application/json`, nagłówek `Location`, struktura i typy pól JSON, walidacja 400, 404, `/health` z bazą |
+| E2E UI | Playwright (Chromium, headless) | `tests/e2e/transactions.spec.js` | ścieżka użytkownika: walidacja pustego formularza, dodanie transakcji przez formularz i jej widoczność na liście, usunięcie |
+
+Testy E2E korzystają z atrybutów `data-testid` (`add-transaction`, `transaction-form`, `submit-btn`, `transaction-list`, `transaction-row`) i etykiet pól formularza, a nie z klas CSS, dlatego zmiana wyglądu nie psuje testów. Każdy test sprząta po sobie: rekord utworzony w teście API jest usuwany w `afterAll`, a transakcja dodana w teście E2E jest usuwana w ostatnim kroku scenariusza.
+
+### Uruchomienie lokalne
+
+Wymagania: Node.js 22. Jednorazowo:
+
+```bash
+cd tests
+npm install
+npx playwright install chromium
+```
+
+Testy na aplikacji uruchomionej lokalnie (backend `http://localhost:8080`, frontend `npm run dev` na `http://localhost:5173`):
+
+```bash
+LIVE_APP_URL=http://localhost:8080 npm run test:api
+LIVE_APP_URL=http://localhost:5173 npm run test:e2e
+```
+
+Testy na produkcji (PowerShell):
+
+```powershell
+$env:LIVE_APP_URL = "https://<APP_DOMAIN>"
+npm run test:api
+npm run test:e2e
+npm run test:e2e:headed
+npm run report
+```
+
+| Polecenie | Działanie |
+|---|---|
+| `npm run test:api` | testy REST API (Supertest), raport JUnit w `reports/api-junit.xml` |
+| `npm run test:e2e` | testy Playwright w trybie bezgłowym, raport HTML w `playwright-report/`, JUnit w `reports/e2e-junit.xml` |
+| `npm run test:e2e:headed` | te same testy z widocznym oknem przeglądarki |
+| `npm test` | oba zestawy po kolei |
+| `npm run report` | otwiera raport HTML Playwright |
+
+### Testy w CI/CD
+
+Workflow `.github/workflows/e2e.yml` jest wywoływany przez `CD Deploy to GCP` jako ostatni job `E2E`, dopiero po udanym wdrożeniu i healthchecku (`needs: healthcheck`). Można go też uruchomić ręcznie (Actions → E2E Tests → Run workflow) z innym adresem aplikacji.
+
+```
+CI → Deploy App → Deploy Web → Live healthcheck → E2E (API + Playwright headless)
+```
+
+| Krok | Opis |
+|---|---|
+| `npm ci` + `npx playwright install --with-deps chromium` | instalacja zależności i przeglądarki na runnerze `ubuntu-latest` |
+| `API integration tests (Supertest)` | testy kontraktu REST na `https://<APP_DOMAIN>` |
+| `E2E UI tests (Playwright, headless)` | scenariusz użytkownika w Chromium bez interfejsu graficznego, w CI 1 ponowienie przy błędzie |
+| `Upload test reports` (`if: always()`) | artefakt `test-reports`: raport HTML Playwright i pliki JUnit z obu zestawów |
+| `Upload screenshots and videos` (`if: failure()`) | artefakt `playwright-failures`: zrzut ekranu, nagranie wideo i trace testu, który nie przeszedł |
+
+### Interpretacja wyników
+
+| Wynik | Znaczenie | Co zrobić |
+|---|---|---|
+| Job `E2E` zielony | API zwraca poprawne statusy i dane, użytkownik może dodać i usunąć transakcję na produkcji | nic, wdrożenie jest kompletne |
+| Czerwony krok `API integration tests` | zmienił się kontrakt API (status, pole, typ) albo API lub baza nie działa | w logu kroku jest nazwa testu i różnica oczekiwane/otrzymane, dalej logi `budget-api` w Cloud Logging |
+| Czerwony krok `E2E UI tests` przy zielonym API | problem po stronie interfejsu (brak elementu, błąd zapisu w UI) | pobrać artefakt `playwright-failures`, obejrzeć `test-failed-1.png` i `video.webm`, trace otworzyć przez `npx playwright show-trace trace.zip` |
+| Test przeszedł dopiero w ponowieniu (`flaky`) | chwilowe opóźnienie, np. zimny start Cloud Run | obserwować, przy powtórzeniach zwiększyć limity czasu |
+
+Uwaga: job `E2E` uruchamia się po wdrożeniu, więc czerwony wynik nie cofa wersji automatycznie. Wtedy poprawka idzie kolejnym PR albo ręcznie przywraca się poprzednią rewizję Cloud Run.
+
+---
+
 ## ▶ Uruchomienie lokalne
 
 Wymagania: Java 21, Maven 3.9+, Node.js 22, PostgreSQL 16 lub Docker Desktop.
@@ -390,7 +466,7 @@ ALERT_EMAILS=<adres e-mail> bash deploy/setup-monitoring-gcp.sh
 
 `setup-cd-gcp.sh` tworzy konta usługowe, OIDC dla GitHub Actions, Artifact Registry i bucket. `setup-https-gcp.sh` usuwa reguły zapory otwierające porty zarządcze i bazodanowe dla 0.0.0.0/0, tworzy HTTPS Load Balancer z certyfikatem Google, przekierowanie HTTP → HTTPS i ogranicza ruch do Cloud Run tylko do Load Balancera. Na końcu wypisuje domenę do zmiennej `APP_DOMAIN` w GitHub. `setup-monitoring-gcp.sh` tworzy alert budżetowy, kanały e-mail, wysyłanie logów bazy do Cloud Logging, uptime check `/health`, polityki alertów i dashboard.
 
-Kolejne wdrożenia robi workflow `CD Deploy to GCP` po każdym merge do `main`: CI → Cloud Run → Cloud Storage → healthcheck (HTTPS, wersja, przekierowanie, blokada bezpośredniego dostępu do Cloud Run).
+Kolejne wdrożenia robi workflow `CD Deploy to GCP` po każdym merge do `main`: CI → Cloud Run → Cloud Storage → healthcheck (HTTPS, wersja, przekierowanie, blokada bezpośredniego dostępu do Cloud Run) → testy API i E2E na produkcji.
 
 ---
 
@@ -398,13 +474,14 @@ Kolejne wdrożenia robi workflow `CD Deploy to GCP` po każdym merge do `main`: 
 
 ```
 budget-application/
-├── .github/workflows/         # ci.yml (CI + skanery), deploy.yml (CD do GCP), codeql.yml
+├── .github/workflows/         # ci.yml (CI + skanery), deploy.yml (CD do GCP), e2e.yml (testy po wdrożeniu), codeql.yml
 ├── backend/                   # API – Java 21, Spring Boot (opis w backend/README.md)
 ├── config/                    # Szablony konfiguracji środowisk
 ├── deploy/                    # Skrypty GCP: OIDC/CD, HTTPS Load Balancer, monitoring (dashboard w deploy/monitoring)
 ├── docs/                      # Dokumentacja i sprawozdania z bloków
 ├── frontend/                  # Interfejs użytkownika – React (opis w frontend/README.md)
 ├── terraform/                 # Sieć VPC, podsieci i firewall w GCP
+├── tests/                     # Testy integracyjne API (Supertest) i E2E (Playwright)
 └── README.md
 ```
 
@@ -422,4 +499,4 @@ budget-application/
 - Praca na gałęziach `feature/<nazwa>`, bez bezpośrednich commitów do `main`.
 - Każda zmiana trafia do `main` przez Pull Request podpięty pod Issue z tablicy projektu.
 - Workflow `CI` (GitHub Actions) uruchamia się dla każdego PR: Gitleaks, Trivy, frontend (`npm ci`, `lint`, `test`, `build`) oraz backend (`mvn verify`). Zielony status jest warunkiem merge.
-- Po merge do `main` workflow `CD Deploy to GCP` ponownie uruchamia CI i dopiero po jego sukcesie wdraża aplikację.
+- Po merge do `main` workflow `CD Deploy to GCP` ponownie uruchamia CI i dopiero po jego sukcesie wdraża aplikację, a na końcu uruchamia testy API i E2E na produkcji (opis w sekcji Testy integracyjne i E2E).
