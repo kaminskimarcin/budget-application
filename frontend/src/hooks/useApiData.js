@@ -26,5 +26,11 @@ export function useApiData(loader) {
     return load();
   }, [load]);
 
+  useEffect(() => {
+    if (!error) return undefined;
+    window.addEventListener('online', reload);
+    return () => window.removeEventListener('online', reload);
+  }, [error, reload]);
+
   return { data, error, loading, reload };
 }
