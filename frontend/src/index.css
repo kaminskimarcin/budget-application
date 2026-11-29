@@ -171,6 +171,14 @@ body {
   min-width: 0;
 }
 
+.error-view {
+  border-top: 3px solid var(--bs-danger);
+}
+
+.error-view-hint {
+  max-width: 32rem;
+}
+
 .empty-state {
   border-style: dashed;
   box-shadow: none;
