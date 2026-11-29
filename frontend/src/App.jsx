@@ -1,5 +1,6 @@
 import AppNavbar from './components/AppNavbar';
 import ErrorBoundary from './components/ErrorBoundary';
+import OfflineBanner from './components/OfflineBanner';
 import { useHashRoute } from './hooks/useHashRoute';
 import { useTheme } from './hooks/useTheme';
 import BudgetsPage from './pages/BudgetsPage';
@@ -25,6 +26,7 @@ function App() {
   return (
     <>
       <AppNavbar routes={routes} activePath={route.path} theme={theme} onToggleTheme={toggleTheme} version={appVersion} />
+      <OfflineBanner />
       <main className="container pb-5">
         <ErrorBoundary key={route.path}>
           <ActivePage />
