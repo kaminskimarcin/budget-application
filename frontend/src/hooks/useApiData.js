@@ -12,7 +12,7 @@ export function useApiData(loader) {
           setData(result);
           setError(null);
         })
-        .catch((err) => setError(err.message))
+        .catch((err) => setError({ status: err.status ?? -1, message: err.message }))
         .finally(() => setLoading(false)),
     [loader],
   );
