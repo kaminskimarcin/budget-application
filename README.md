@@ -1,16 +1,64 @@
 # Budget Application
 
-Budget Application to webowa aplikacja do zarządzania budżetem osobistym. Użytkownik rejestruje przychody i wydatki, przypisuje je do kategorii, ustala miesięczne limity budżetowe i cele oszczędnościowe, a aplikacja prezentuje podsumowania i informuje o przekroczeniu limitów. Aplikacja jest wdrożona w GCP w izolowanej architekturze trójwarstwowej (Web / API / Database).
+[![CD Deploy to GCP](https://github.com/kaminskimarcin/budget-application/actions/workflows/deploy.yml/badge.svg?branch=main)](https://github.com/kaminskimarcin/budget-application/actions/workflows/deploy.yml)
+[![CI & Security Scan](https://github.com/kaminskimarcin/budget-application/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/kaminskimarcin/budget-application/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/kaminskimarcin/budget-application/actions/workflows/codeql.yml/badge.svg)](https://github.com/kaminskimarcin/budget-application/actions/workflows/codeql.yml)
+[![Release](https://img.shields.io/github/v/release/kaminskimarcin/budget-application?include_prereleases&label=release)](https://github.com/kaminskimarcin/budget-application/releases)
+[![Live](https://img.shields.io/badge/live-34--149--16--125.nip.io-success?logo=googlecloud&logoColor=white)](https://34-149-16-125.nip.io)
 
-**Tablica projektu:** https://github.com/users/kaminskimarcin/projects/2/views/1
+![Java](https://img.shields.io/badge/Java-21-orange?logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4-6DB33F?logo=springboot&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Google Cloud](https://img.shields.io/badge/Google%20Cloud-europe--central2-4285F4?logo=googlecloud&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-IaC-7B42BC?logo=terraform&logoColor=white)
+
+| | |
+|---|---|
+| **Wersja produkcyjna (Live URL)** | **https://34-149-16-125.nip.io** |
+| Healthcheck | https://34-149-16-125.nip.io/health |
+| Aktualne wydanie | [v1.0.0-rc1](https://github.com/kaminskimarcin/budget-application/releases/tag/v1.0.0-rc1) (Release Candidate) |
+| Tablica projektu | https://github.com/users/kaminskimarcin/projects/2/views/1 |
+| Status | wdrożona w GCP, wdrożenia automatyczne po każdym merge do `main` |
+
+## Spis treści
+
+1. [Opis projektu](#opis-projektu)
+2. [Stos technologiczny](#stos-technologiczny)
+3. [Architektura systemu](#architektura-systemu)
+4. [Specyfikacja REST API](#specyfikacja-rest-api)
+5. [Quick Start](#quick-start)
+6. [CI/CD](#cicd)
+7. [Bezpieczeństwo i reguły zaporowe](#-bezpieczeństwo-i-reguły-zaporowe)
+8. [Monitoring i FinOps](#-monitoring-i-finops)
+9. [Testy integracyjne i E2E](#-testy-integracyjne-i-e2e)
+10. [Wdrożenie w GCP](#wdrożenie-w-gcp)
+11. [Struktura repozytorium i konfiguracja](#struktura-repozytorium)
 
 ---
 
-## Zespół
+## Opis projektu
 
-| Rola | Imię i nazwisko | Nr studenta |
-|---|---|---|
-| PM / DevOps / Frontend / Backend / DBA | Marcin Kamiński | 76209 |
+Budget Application to webowa aplikacja do zarządzania budżetem osobistym.
+
+**Cel biznesowy:** pomóc użytkownikowi kontrolować domowe finanse w jednym miejscu. Użytkownik zapisuje przychody i wydatki w kategoriach, ustala miesięczne limity budżetowe i cele oszczędnościowe, a aplikacja na bieżąco pokazuje podsumowanie miesiąca, wykresy, przekroczone limity i postęp celów. Dzięki temu widać, na co faktycznie idą pieniądze i ile trzeba odkładać co miesiąc, żeby zdążyć z celem.
+
+| Moduł | Funkcje |
+|---|---|
+| Pulpit | KPI miesiąca z porównaniem do poprzedniego, wykres przychodów i wydatków z 6 miesięcy, struktura wydatków, budżety blisko limitu, postęp celów |
+| Transakcje | dodawanie, edycja, usuwanie, wyszukiwanie, filtry (typ, kategoria, zakres dat), sortowanie, eksport CSV |
+| Budżety | miesięczne limity w kategoriach ze statusem W normie / Blisko limitu / Przekroczony |
+| Cele | cele oszczędnościowe z postępem, liczbą dni do terminu i kwotą potrzebną miesięcznie |
+
+### Autorzy i role
+
+Grupa **Budget Companions**, przedmiot Projekt zespołowy (aplikacja w chmurze publicznej), WSB Merito Wrocław.
+
+| Imię i nazwisko | Nr studenta | Rola | Zakres odpowiedzialności |
+|---|---|---|---|
+| Marcin Kamiński | 76209 | **Project Manager**, DevOps, Frontend, Backend, DBA | jako PM: plan iteracji, tablica Kanban i Issues, przegląd i scalanie Pull Requestów, decyzje o zakresie wydania (Code Freeze v1.0.0); technicznie: infrastruktura GCP i Terraform, pipeline CI/CD, React, Spring Boot, PostgreSQL, dokumentacja |
+
+Projekt jest realizowany jednoosobowo, dlatego wszystkie role w zespole pełni jedna osoba.
 
 ---
 
@@ -18,51 +66,63 @@ Budget Application to webowa aplikacja do zarządzania budżetem osobistym. Uży
 
 | Warstwa | Technologia |
 |---|---|
-| Frontend | React 19 (Vite), Bootstrap 5; w chmurze pliki statyczne w Cloud Storage za HTTPS Load Balancerem |
-| Backend | Java 21, Spring Boot 4 (Spring Web MVC, Spring Data JPA, Bean Validation, Actuator), Flyway |
-| Baza danych | PostgreSQL 16 (kontener Docker na VM w podsieci prywatnej) |
-| Chmura | Google Cloud Platform (VPC, Cloud Load Balancing + Google-managed SSL, Cloud Run, Cloud Storage, Compute Engine, Cloud NAT, Artifact Registry, Secret Manager, Cloud Logging, Cloud Monitoring, Cloud Billing Budgets) |
-| IaC | Terraform |
-| CI/CD | GitHub Actions |
-| Kontrola wersji | Git + GitHub |
+| Frontend | React 19 (Vite 8), Bootstrap 5, Vitest; w chmurze pliki statyczne w Cloud Storage za HTTPS Load Balancerem |
+| Backend | Java 21, Spring Boot 4 (Spring Web MVC, Spring Data JPA, Bean Validation, Actuator), Flyway, JUnit 5 + MockMvc |
+| Baza danych | PostgreSQL 16 (kontener Docker na VM `e2-micro` w podsieci prywatnej) |
+| Chmura | Google Cloud Platform, region `europe-central2` (Warszawa): VPC, Cloud Load Balancing + certyfikat Google-managed, Cloud Run, Cloud Storage, Compute Engine, Cloud NAT, Artifact Registry, Secret Manager, Cloud Logging, Cloud Monitoring, Cloud Billing Budgets |
+| IaC | Terraform (sieć, podsieci, reguły firewall), skrypty `gcloud` w `deploy/` |
+| CI/CD | GitHub Actions (CI, CD, E2E), uwierzytelnianie do GCP przez OIDC (Workload Identity Federation) |
+| Bezpieczeństwo kodu | Gitleaks, Trivy, CodeQL, Dependabot |
+| Testy | Vitest, JUnit + MockMvc, Supertest (API), Playwright (E2E) |
+| Kontrola wersji | Git + GitHub (gałęzie `feature/*`, `fix/*`, `release/*`, Pull Requesty, tagi wydań) |
 
 ---
 
-## Architektura
+## Architektura systemu
 
-Aplikacja działa w izolowanej architekturze trójwarstwowej (3-tier) w VPC `budget-vpc` (region `europe-central2`). Jedynym publicznym wejściem jest globalny HTTPS Load Balancer z certyfikatem SSL zarządzanym przez Google.
-
-| Warstwa | Usługa GCP | Sieć | Dostępność |
-|---|---|---|---|
-| Web (React) | HTTPS Load Balancer `budget-https-map` + bucket `budget-companions-web` | publiczny adres IP `budget-lb-ip` | HTTPS 443 z Internetu, HTTP 80 tylko przekierowuje na HTTPS |
-| API (Spring Boot) | Cloud Run `budget-api` | Direct VPC egress z podsieci `budget-private-api` 10.0.2.0/24, tag `api` | ingress `internal-and-cloud-load-balancing`: tylko przez Load Balancer (`/api/*`) |
-| Baza danych (PostgreSQL) | VM `budget-db-1` (10.0.3.10) | podsieć `budget-private-db` 10.0.3.0/24, tag `db` | brak publicznego IP, port 5432 tylko z podsieci API |
-
-### Przepływ danych (end-to-end)
+Aplikacja działa w izolowanej architekturze trójwarstwowej (Web / API / Database) w VPC `budget-vpc`. Jedynym publicznym wejściem jest globalny HTTPS Load Balancer z certyfikatem SSL zarządzanym przez Google. Przeglądarka łączy się tylko z Load Balancerem: strona i API są pod tym samym adresem (`/api/...`), dlatego w chmurze nie jest potrzebny CORS, a adres `*.run.app` usługi Cloud Run nie przyjmuje ruchu z Internetu.
 
 ```mermaid
-flowchart LR
-    U([Użytkownik<br/>przeglądarka])
-    LB["HTTPS Load Balancer<br/>budget-lb-ip :443<br/>(:80 → 301 na HTTPS)"]
-    B[("Cloud Storage<br/>budget-companions-web<br/>React SPA")]
+graph TD
+    Client["Użytkownik / Przeglądarka"] -->|"HTTPS / 443"| LB["HTTPS Load Balancer<br/>budget-lb-ip, cert Google-managed<br/>HTTP 80 → 301 HTTPS"]
 
-    subgraph VPC["VPC budget-vpc (europe-central2)"]
-        subgraph API["Private Subnet A 10.0.2.0/24"]
-            S["Cloud Run budget-api<br/>Spring Boot<br/>Controller → Service → Repository"]
+    LB -->|"/ , /assets/*"| Web[("Cloud Storage<br/>budget-companions-web<br/>React SPA")]
+    LB -->|"/api/*, /health"| App["Cloud Run budget-api<br/>Spring Boot, Java 21"]
+
+    subgraph VPC["VPC budget-vpc, europe-central2"]
+        subgraph SubA["Private Subnet A 10.0.2.0/24"]
+            Egress["Direct VPC egress, tag api"]
         end
-        subgraph DB["Private Subnet B 10.0.3.0/24"]
-            P[("budget-db-1<br/>PostgreSQL 16 :5432")]
+        subgraph SubB["Private Subnet B 10.0.3.0/24"]
+            DB[("budget-db-1<br/>PostgreSQL 16, 10.0.3.10")]
         end
     end
 
-    SM[[Secret Manager<br/>budget-db-password]]
+    App --> Egress
+    Egress -->|"Port 5432"| DB
+    App -.->|"hasło bazy"| SM[["Secret Manager"]]
+    App -->|"Logs"| Log["Cloud Logging + Monitoring<br/>dashboard, uptime /health, alerty"]
+    DB -->|"Logs"| Log
 
-    U -- "HTTPS /" --> LB
-    LB -- "/ , /assets/*" --> B
-    LB -- "/api/*" --> S
-    S -- "JDBC 10.0.3.10:5432" --> P
-    SM -. "hasło bazy przy starcie" .-> S
+    GH["GitHub Actions CI/CD"] -->|"OIDC, obraz"| AR["Artifact Registry"]
+    AR --> App
+    GH -->|"build frontendu"| Web
+
+    subgraph Security["Security"]
+        direction LR
+        SG1["FW Web: 80/443 tylko z LB Google"]
+        SG2["Ingress App: tylko Load Balancer"]
+        SG3["FW DB: 5432 tylko z 10.0.2.0/24"]
+        SG4["SSH tylko IAP, deny-all-ingress"]
+    end
 ```
+
+| Warstwa | Usługa GCP | Sieć | Dostępność |
+|---|---|---|---|
+| Web / Entry | HTTPS Load Balancer `budget-https-map` + bucket `budget-companions-web` | publiczny adres IP `budget-lb-ip` | HTTPS 443 z Internetu, HTTP 80 tylko przekierowuje na HTTPS |
+| App Server | Cloud Run `budget-api` | Direct VPC egress z podsieci `budget-private-api` 10.0.2.0/24, tag `api` | ingress `internal-and-cloud-load-balancing`: tylko przez Load Balancer |
+| Dane | VM `budget-db-1` (10.0.3.10) | podsieć `budget-private-db` 10.0.3.0/24, tag `db` | brak publicznego IP, port 5432 tylko z podsieci API |
+| Logi i metryki | Cloud Logging, Cloud Monitoring | usługi zarządzane | dashboard, uptime check `/health`, alerty e-mail |
 
 ### Sekwencja zapisu (formularz → baza → widok)
 
@@ -79,7 +139,7 @@ sequenceDiagram
     alt błędy walidacji
         UI-->>U: komunikaty przy polach, brak zapytania
     else dane poprawne
-        UI->>LB: POST https://<domena>/api/transactions (JSON)
+        UI->>LB: POST https://34-149-16-125.nip.io/api/transactions (JSON)
         LB->>API: POST /api/transactions
         API->>API: Bean Validation + reguły biznesowe
         API->>DB: INSERT INTO transactions
@@ -93,7 +153,180 @@ sequenceDiagram
     end
 ```
 
-Przeglądarka łączy się wyłącznie z Load Balancerem: strona i API są pod tym samym adresem (`/api/...`), więc w chmurze nie jest potrzebny CORS, a adres `*.run.app` usługi Cloud Run nie przyjmuje ruchu z Internetu.
+---
+
+## Specyfikacja REST API
+
+Bazowy adres: produkcja `https://34-149-16-125.nip.io/api`, lokalnie `http://localhost:8080/api`. Format danych: JSON (UTF-8), daty `RRRR-MM-DD`, kwoty jako liczby z maks. 2 miejscami po przecinku.
+
+### Autoryzacja i wymagane parametry HTTP
+
+| Element | Opis |
+|---|---|
+| Uwierzytelnianie użytkownika | brak: wersja v1.0.0 to aplikacja jednoużytkownikowa, endpointy nie wymagają tokenu ani nagłówka `Authorization`. Logowanie i osobne konta są zaplanowane w backlogu v2.0 |
+| Kontrola dostępu na poziomie sieci | API jest dostępne wyłącznie przez HTTPS Load Balancer (TLS 1.2+). Bezpośrednie wywołanie adresu `*.run.app` zwraca 404 (ingress `internal-and-cloud-load-balancing`) |
+| CORS | dozwolone tylko źródło z `CORS_ALLOWED_ORIGINS` (produkcja: `https://34-149-16-125.nip.io`, lokalnie `http://localhost:5173`), metody `GET, POST, PUT, DELETE, OPTIONS` |
+| Dostęp do bazy i sekretów | hasło bazy w Secret Manager (tylko konto `budget-api-run`), GitHub Actions loguje się do GCP przez OIDC bez kluczy JSON |
+| Nagłówki żądania | `Content-Type: application/json` wymagany dla `POST` i `PUT`, zalecany `Accept: application/json` |
+| Parametry ścieżki | `{id}`: liczba całkowita (`Long`), inna wartość zwraca `400` |
+| Nagłówki odpowiedzi | `Content-Type: application/json`, przy `201` nagłówek `Location` z adresem nowego zasobu, `/health` zwraca `Cache-Control: no-store` |
+
+### Punkty końcowe
+
+| Metoda | Endpoint | Opis | Body żądania | Statusy | Autoryzacja |
+|---|---|---|---|---|---|
+| GET | `/health` | stan backendu i połączenia z bazą (`SELECT 1`) | – | 200 OK, 503 Service Unavailable | publiczny |
+| GET | `/actuator/health` | stan aplikacji Spring Boot | – | 200 OK | publiczny |
+| GET | `/actuator/info` | nazwa i wersja (SHA commita) | – | 200 OK | publiczny |
+| GET | `/api/transactions` | lista transakcji (sortowana po dacie) | – | 200 OK | brak (publiczny przez LB) |
+| GET | `/api/transactions/{id}` | jedna transakcja | – | 200 OK, 400, 404 | brak (publiczny przez LB) |
+| POST | `/api/transactions` | dodanie transakcji | `TransactionRequest` | 201 Created, 400 | brak (publiczny przez LB) |
+| PUT | `/api/transactions/{id}` | edycja transakcji | `TransactionRequest` | 200 OK, 400, 404 | brak (publiczny przez LB) |
+| DELETE | `/api/transactions/{id}` | usunięcie transakcji | – | 204 No Content, 404 | brak (publiczny przez LB) |
+| GET | `/api/budgets` | lista limitów miesięcznych | – | 200 OK | brak (publiczny przez LB) |
+| GET | `/api/budgets/{id}` | jeden budżet | – | 200 OK, 400, 404 | brak (publiczny przez LB) |
+| POST | `/api/budgets` | dodanie budżetu dla kategorii | `BudgetRequest` | 201 Created, 400 | brak (publiczny przez LB) |
+| PUT | `/api/budgets/{id}` | zmiana kategorii lub limitu | `BudgetRequest` | 200 OK, 400, 404 | brak (publiczny przez LB) |
+| DELETE | `/api/budgets/{id}` | usunięcie budżetu | – | 204 No Content, 404 | brak (publiczny przez LB) |
+| GET | `/api/goals` | lista celów (sortowana po terminie) | – | 200 OK | brak (publiczny przez LB) |
+| GET | `/api/goals/{id}` | jeden cel | – | 200 OK, 400, 404 | brak (publiczny przez LB) |
+| POST | `/api/goals` | dodanie celu | `GoalRequest` | 201 Created, 400 | brak (publiczny przez LB) |
+| PUT | `/api/goals/{id}` | edycja celu (np. dopłata do odłożonej kwoty) | `GoalRequest` | 200 OK, 400, 404 | brak (publiczny przez LB) |
+| DELETE | `/api/goals/{id}` | usunięcie celu | – | 204 No Content, 404 | brak (publiczny przez LB) |
+
+### Modele danych (body żądania)
+
+| Model | Pola i reguły walidacji |
+|---|---|
+| `TransactionRequest` | `date` (wymagana, `RRRR-MM-DD`), `description` (wymagany, do 255 znaków), `category` (wymagana, do 100 znaków), `amount` (wymagana, maks. 2 miejsca po przecinku), `type` (`INCOME` dla kwoty > 0, `EXPENSE` dla kwoty < 0) |
+| `BudgetRequest` | `category` (wymagana, unikalna bez względu na wielkość liter), `limit` (wymagany, > 0) |
+| `GoalRequest` | `name` (wymagana, do 150 znaków), `targetAmount` (> 0), `savedAmount` (≥ 0), `deadline` (wymagany, `RRRR-MM-DD`) |
+
+Przykład:
+
+```bash
+curl -i -X POST https://34-149-16-125.nip.io/api/transactions \
+  -H "Content-Type: application/json" \
+  -d '{"date":"2026-10-24","description":"Pizza z przyjaciółmi","category":"Jedzenie","amount":-74.90,"type":"EXPENSE"}'
+```
+
+Odpowiedź `201 Created` z nagłówkiem `Location: https://34-149-16-125.nip.io/api/transactions/11`:
+
+```json
+{
+  "id": 11,
+  "date": "2026-10-24",
+  "description": "Pizza z przyjaciółmi",
+  "category": "Jedzenie",
+  "amount": -74.90,
+  "type": "EXPENSE"
+}
+```
+
+Budżet: `{ "category": "Zdrowie", "limit": 300.00 }`, cel: `{ "name": "Nowy rower", "targetAmount": 3500.00, "savedAmount": 700.00, "deadline": "2027-05-31" }`.
+
+### Kody odpowiedzi i format błędów
+
+| Kod | Znaczenie |
+|---|---|
+| 200 OK | poprawny odczyt lub aktualizacja |
+| 201 Created | utworzono zasób, nagłówek `Location` wskazuje jego adres |
+| 204 No Content | usunięto zasób |
+| 400 Bad Request | błąd walidacji, niepoprawny JSON lub typ parametru |
+| 404 Not Found | zasób o podanym `id` nie istnieje |
+| 405 Method Not Allowed | metoda HTTP nieobsługiwana dla adresu |
+| 500 Internal Server Error | nieoczekiwany błąd serwera (np. brak połączenia z bazą) |
+| 503 Service Unavailable | tylko `/health`: baza danych nie odpowiada |
+
+Każdy błąd ma ten sam format:
+
+```json
+{
+  "timestamp": "2026-10-25T10:39:59.748Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "Niepoprawne dane wejściowe",
+  "path": "/api/transactions",
+  "fieldErrors": {
+    "description": "Opis jest wymagany",
+    "amount": "Kwota jest wymagana"
+  }
+}
+```
+
+---
+
+## Quick Start
+
+Uruchomienie lokalne w mniej niż 5 minut. Wymagania: Git, Docker Desktop, Node.js 22 (do frontendu). Java 21 i Maven 3.9+ są potrzebne tylko przy uruchamianiu backendu bez Dockera.
+
+```bash
+# 1. Klonowanie i przejście do katalogu
+git clone https://github.com/kaminskimarcin/budget-application.git
+cd budget-application
+
+# 2. Konfiguracja zmiennych środowiskowych
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env.local
+
+# 3. Baza danych i API (Docker)
+cd backend
+docker compose up -d --build
+curl http://localhost:8080/health
+
+# 4. Frontend
+cd ../frontend
+npm install
+npm run dev
+```
+
+Aplikacja: http://localhost:5173, API: http://localhost:8080/api. Na Windows w PowerShell zamiast `cp` można użyć `Copy-Item`. Flyway przy pierwszym starcie tworzy tabele i dane przykładowe.
+
+### Zmienne środowiskowe
+
+Wartości w plikach `.env.example` działają lokalnie bez zmian. Prawdziwe pliki `.env` i `.env.local` są w `.gitignore` i nigdy nie trafiają do repozytorium.
+
+| Plik | Zmienna | Opis |
+|---|---|---|
+| `backend/.env.example` | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` | adres i dane logowania PostgreSQL (w Docker Compose `DB_HOST` jest nadpisywany na `db`) |
+| | `DB_PASSWORD` | hasło bazy; lokalnie dowolne, w GCP pobierane z Secret Manager |
+| | `CORS_ALLOWED_ORIGINS` | adres frontendu, z którego API przyjmuje zapytania |
+| `frontend/.env.example` | `VITE_API_BASE_URL` | adres API; lokalnie `http://localhost:8080/api`, w chmurze `/api` (ten sam adres co strona) |
+| zmienna systemowa | `LIVE_APP_URL` | adres aplikacji dla testów z katalogu `tests/` |
+| GitHub → Settings → Variables | `APP_DOMAIN`, `GCP_PROJECT_ID` | domena produkcyjna i projekt GCP dla workflow CD |
+
+### Przydatne polecenia
+
+| Polecenie | Katalog | Działanie |
+|---|---|---|
+| `mvn spring-boot:run` | `backend` | API bez Dockera (wymaga własnego PostgreSQL z bazą i użytkownikiem `budget`) |
+| `mvn test` | `backend` | testy jednostkowe backendu |
+| `npm test`, `npm run lint`, `npm run build` | `frontend` | testy Vitest, lint (oxlint), build produkcyjny |
+| `npm run test:api`, `npm run test:e2e` | `tests` | testy API i E2E na działającej aplikacji (opis w sekcji Testy) |
+| `docker compose down -v` | `backend` | zatrzymanie kontenerów i usunięcie danych lokalnej bazy |
+
+---
+
+## CI/CD
+
+```
+Pull Request → CI (Gitleaks, Trivy, frontend, backend) → merge do main
+→ CD: CI → Deploy App (Cloud Run) → Deploy Web (Cloud Storage) → Live healthcheck → E2E
+```
+
+| Workflow | Plik | Kiedy | Co robi |
+|---|---|---|---|
+| CI & Security Scan | `.github/workflows/ci.yml` | każdy PR do `main` i `release/**`, wywoływany też przez CD | Gitleaks, Trivy, frontend (`npm ci`, `lint`, `test`, `build`), backend (`mvn verify`) |
+| CD Deploy to GCP | `.github/workflows/deploy.yml` | push do `main` (merge PR), ręcznie | obraz do Artifact Registry, wdrożenie Cloud Run, build frontendu do Cloud Storage, healthcheck HTTPS, wersji i przekierowania |
+| E2E Tests | `.github/workflows/e2e.yml` | ostatni job CD, ręcznie | testy API (Supertest) i E2E (Playwright headless) na produkcji, raporty jako artefakty |
+| CodeQL | `.github/workflows/codeql.yml` | push i PR do `main`, co tydzień | statyczna analiza bezpieczeństwa Java i JavaScript |
+| Dependabot | `.github/dependabot.yml` | co tydzień | PR z aktualizacjami npm, Maven, Docker i GitHub Actions |
+
+Zasady pracy z repozytorium:
+
+- praca na gałęziach `feature/<nazwa>` i `fix/issue-<nr>`, bez bezpośrednich commitów do `main`,
+- każda zmiana trafia do `main` przez Pull Request podpięty pod Issue z tablicy projektu, zielone CI jest warunkiem merge,
+- od Bloku 12 obowiązuje Code Freeze: gałąź `release/v1.0.0` chroniona rulesetem, wydania oznaczane tagami `vMAJOR.MINOR.PATCH-rcX`.
 
 ---
 
@@ -134,114 +367,6 @@ Brak reguł wpuszczających 0.0.0.0/0 na porty 22 (SSH), 3389 (RDP), 5432 (Postg
 - Hasło bazy w Secret Manager, dostęp ma tylko konto `budget-api-run`.
 - GitHub Actions loguje się do GCP przez OIDC (Workload Identity Federation), bez kluczy JSON; konto `github-deployer` ma tylko potrzebne role.
 - CI: Gitleaks, Trivy, CodeQL i Dependabot (Blok 07).
-
----
-
-## 🔌 API – podsumowanie endpointów
-
-Bazowy adres: lokalnie `http://localhost:8080/api`, w chmurze `https://<APP_DOMAIN>/api`. Format danych: JSON, daty `RRRR-MM-DD`, kwoty jako liczby z maks. 2 miejscami po przecinku.
-
-### Transakcje
-
-| Metoda | Endpoint | Opis | Kody odpowiedzi |
-|---|---|---|---|
-| GET | `/api/transactions` | lista transakcji (sortowana po dacie) | 200 |
-| GET | `/api/transactions/{id}` | jedna transakcja | 200, 400, 404 |
-| POST | `/api/transactions` | dodanie transakcji | 201, 400 |
-| PUT | `/api/transactions/{id}` | edycja transakcji | 200, 400, 404 |
-| DELETE | `/api/transactions/{id}` | usunięcie transakcji | 204, 404 |
-
-Przykładowe body (POST / PUT):
-
-```json
-{
-  "date": "2026-10-24",
-  "description": "Pizza z przyjaciółmi",
-  "category": "Jedzenie",
-  "amount": -74.90,
-  "type": "EXPENSE"
-}
-```
-
-Odpowiedź `201 Created` (nagłówek `Location: .../api/transactions/11`):
-
-```json
-{
-  "id": 11,
-  "date": "2026-10-24",
-  "description": "Pizza z przyjaciółmi",
-  "category": "Jedzenie",
-  "amount": -74.90,
-  "type": "EXPENSE"
-}
-```
-
-Reguły: `type` = `INCOME` (kwota > 0) lub `EXPENSE` (kwota < 0), opis do 255 znaków, kategoria do 100 znaków.
-
-### Budżety
-
-| Metoda | Endpoint | Opis | Kody odpowiedzi |
-|---|---|---|---|
-| GET | `/api/budgets` | lista limitów miesięcznych | 200 |
-| GET | `/api/budgets/{id}` | jeden budżet | 200, 400, 404 |
-| POST | `/api/budgets` | dodanie budżetu dla kategorii | 201, 400 |
-| PUT | `/api/budgets/{id}` | zmiana kategorii lub limitu | 200, 400, 404 |
-| DELETE | `/api/budgets/{id}` | usunięcie budżetu | 204, 404 |
-
-```json
-{ "category": "Zdrowie", "limit": 300.00 }
-```
-
-Odpowiedź: `{ "id": 7, "category": "Zdrowie", "limit": 300.00 }`. Kategoria musi być unikalna (bez względu na wielkość liter), limit > 0.
-
-### Cele oszczędnościowe
-
-| Metoda | Endpoint | Opis | Kody odpowiedzi |
-|---|---|---|---|
-| GET | `/api/goals` | lista celów (sortowana po terminie) | 200 |
-| GET | `/api/goals/{id}` | jeden cel | 200, 400, 404 |
-| POST | `/api/goals` | dodanie celu | 201, 400 |
-| PUT | `/api/goals/{id}` | edycja celu (np. dopłata do odłożonej kwoty) | 200, 400, 404 |
-| DELETE | `/api/goals/{id}` | usunięcie celu | 204, 404 |
-
-```json
-{
-  "name": "Nowy rower",
-  "targetAmount": 3500.00,
-  "savedAmount": 700.00,
-  "deadline": "2027-05-31"
-}
-```
-
-### Błędy
-
-Każdy błąd ma ten sam format. Przykład `400 Bad Request`:
-
-```json
-{
-  "timestamp": "2026-10-25T10:39:59.748Z",
-  "status": 400,
-  "error": "Bad Request",
-  "message": "Niepoprawne dane wejściowe",
-  "path": "/api/transactions",
-  "fieldErrors": {
-    "description": "Opis jest wymagany",
-    "amount": "Kwota jest wymagana"
-  }
-}
-```
-
-| Kod | Znaczenie |
-|---|---|
-| 200 OK | poprawny odczyt lub aktualizacja |
-| 201 Created | utworzono zasób, nagłówek `Location` wskazuje jego adres |
-| 204 No Content | usunięto zasób |
-| 400 Bad Request | błąd walidacji, niepoprawny JSON lub typ parametru |
-| 404 Not Found | zasób o podanym `id` nie istnieje |
-| 405 Method Not Allowed | metoda HTTP nieobsługiwana dla adresu |
-| 500 Internal Server Error | nieoczekiwany błąd serwera (np. brak połączenia z bazą) |
-
-Healthcheck: `GET /health` (sprawdza też połączenie z bazą, opis w sekcji Monitoring i FinOps) oraz `GET /actuator/health`.
 
 ---
 
@@ -323,7 +448,7 @@ Polityki alertów (e-mail na te same kanały co budżet):
 | VM `budget-db-1` | `e2-micro`, dysk 10 GB, brak publicznego IP |
 | VM `budget-web-1`, `budget-api-1` | zatrzymane od Bloku 08 (zastąpione przez Cloud Storage i Cloud Run) |
 | Artifact Registry | polityka czyszczenia: zostają 3 ostatnie obrazy |
-| HTTPS Load Balancer | ok. 18 USD / mies., usuwany po prezentacji projektu (komendy w `docs/blok09`) |
+| HTTPS Load Balancer | ok. 18 USD / mies., usuwany po prezentacji projektu (komendy w sekcji Wdrożenie w GCP) |
 | Cloud Logging / Monitoring | logi i metryki GCP w darmowym limicie, uptime check co 5 min zamiast co 1 min |
 
 ---
@@ -404,69 +529,37 @@ Uwaga: job `E2E` uruchamia się po wdrożeniu, więc czerwony wynik nie cofa wer
 
 ---
 
-## ▶ Uruchomienie lokalne
-
-Wymagania: Java 21, Maven 3.9+, Node.js 22, PostgreSQL 16 lub Docker Desktop.
-
-### 1. Backend (`/backend`)
-
-```bash
-cd backend
-cp .env.example .env
-```
-
-Uzupełnij `.env`:
-
-```
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=budget
-DB_USER=budget
-DB_PASSWORD=<hasło>
-CORS_ALLOWED_ORIGINS=http://localhost:5173
-```
-
-Wariant A – baza i API w Dockerze:
-
-```bash
-docker compose up -d --build
-```
-
-Wariant B – własny PostgreSQL (baza `budget` i użytkownik `budget` muszą istnieć):
-
-```bash
-mvn spring-boot:run
-```
-
-Flyway przy starcie tworzy tabele i dane startowe. Sprawdzenie: `curl http://localhost:8080/api/transactions`. Testy: `mvn test`.
-
-### 2. Frontend (`/frontend`)
-
-```bash
-cd ../frontend
-cp .env.example .env.local
-npm install
-npm run dev
-```
-
-Aplikacja: http://localhost:5173. Plik `.env.local` zawiera `VITE_API_BASE_URL=http://localhost:8080/api`. Testy walidacji: `npm test`, lint: `npm run lint`, build produkcyjny: `npm run build`.
-
----
-
-## ☁ Wdrożenie w GCP
+## Wdrożenie w GCP
 
 Jednorazowo w Cloud Shell (jako właściciel projektu):
 
 ```bash
+cd terraform && terraform init && terraform apply && cd ..
 cd backend && bash deploy/deploy-db.sh && cd ..
 bash deploy/setup-cd-gcp.sh
 bash deploy/setup-https-gcp.sh
 ALERT_EMAILS=<adres e-mail> bash deploy/setup-monitoring-gcp.sh
 ```
 
-`setup-cd-gcp.sh` tworzy konta usługowe, OIDC dla GitHub Actions, Artifact Registry i bucket. `setup-https-gcp.sh` usuwa reguły zapory otwierające porty zarządcze i bazodanowe dla 0.0.0.0/0, tworzy HTTPS Load Balancer z certyfikatem Google, przekierowanie HTTP → HTTPS i ogranicza ruch do Cloud Run tylko do Load Balancera. Na końcu wypisuje domenę do zmiennej `APP_DOMAIN` w GitHub. `setup-monitoring-gcp.sh` tworzy alert budżetowy, kanały e-mail, wysyłanie logów bazy do Cloud Logging, uptime check `/health`, polityki alertów i dashboard.
+| Skrypt | Co tworzy |
+|---|---|
+| `terraform/` | VPC `budget-vpc`, trzy podsieci, Cloud NAT, reguły firewall |
+| `backend/deploy/deploy-db.sh` | VM `budget-db-1` z PostgreSQL 16 w Dockerze (startup script `db-startup.sh`), hasło w Secret Manager |
+| `deploy/setup-cd-gcp.sh` | konta usługowe, OIDC dla GitHub Actions, Artifact Registry, bucket na frontend |
+| `deploy/setup-https-gcp.sh` | HTTPS Load Balancer z certyfikatem Google, przekierowanie HTTP → HTTPS, ingress Cloud Run tylko z Load Balancera; na końcu wypisuje domenę do zmiennej `APP_DOMAIN` |
+| `deploy/setup-monitoring-gcp.sh` | alert budżetowy, kanały e-mail, logi bazy w Cloud Logging, uptime check `/health`, polityki alertów i dashboard |
 
-Kolejne wdrożenia robi workflow `CD Deploy to GCP` po każdym merge do `main`: CI → Cloud Run → Cloud Storage → healthcheck (HTTPS, wersja, przekierowanie, blokada bezpośredniego dostępu do Cloud Run) → testy API i E2E na produkcji.
+Kolejne wdrożenia robi workflow `CD Deploy to GCP` po każdym merge do `main`.
+
+Wyłączenie kosztownych zasobów po zakończeniu projektu (Load Balancer to ok. 18 USD / mies.):
+
+```bash
+gcloud compute forwarding-rules delete budget-https-rule budget-http-rule --global --quiet
+gcloud compute target-https-proxies delete budget-https-proxy --global --quiet
+gcloud compute target-http-proxies delete budget-http-proxy --global --quiet
+gcloud compute url-maps delete budget-https-map budget-http-redirect --global --quiet
+gcloud compute instances stop budget-db-1 --zone europe-central2-a
+```
 
 ---
 
@@ -474,29 +567,30 @@ Kolejne wdrożenia robi workflow `CD Deploy to GCP` po każdym merge do `main`: 
 
 ```
 budget-application/
-├── .github/workflows/         # ci.yml (CI + skanery), deploy.yml (CD do GCP), e2e.yml (testy po wdrożeniu), codeql.yml
-├── backend/                   # API – Java 21, Spring Boot (opis w backend/README.md)
-├── config/                    # Szablony konfiguracji środowisk
-├── deploy/                    # Skrypty GCP: OIDC/CD, HTTPS Load Balancer, monitoring (dashboard w deploy/monitoring)
-├── docs/                      # Dokumentacja i sprawozdania z bloków
-├── frontend/                  # Interfejs użytkownika – React (opis w frontend/README.md)
-├── terraform/                 # Sieć VPC, podsieci i firewall w GCP
-├── tests/                     # Testy integracyjne API (Supertest) i E2E (Playwright)
+├── .github/
+│   ├── workflows/             ci.yml, deploy.yml, e2e.yml, codeql.yml
+│   └── dependabot.yml
+├── backend/                   API: Java 21, Spring Boot (opis w backend/README.md)
+│   ├── src/main/java/...      controller, service, repository, model, dto, exception, config
+│   ├── src/main/resources/    application.yml, migracje Flyway
+│   ├── deploy/                VM bazy danych w GCP
+│   ├── docker-compose.yml     lokalnie PostgreSQL + API
+│   └── .env.example
+├── frontend/                  React 19 + Vite (opis w frontend/README.md)
+│   ├── src/                   api, components, domain, hooks, pages, utils
+│   └── .env.example
+├── deploy/                    skrypty GCP: OIDC/CD, HTTPS Load Balancer, monitoring (dashboard w deploy/monitoring)
+├── terraform/                 sieć VPC, podsieci i firewall
+├── tests/                     testy integracyjne API (Supertest) i E2E (Playwright)
+├── .gitignore
+├── .gitleaksignore
 └── README.md
 ```
 
----
+### Konfiguracja i czystość repozytorium
 
-## ⚙ Konfiguracja
-
-- Adresy usług (URL API, adres bazy danych) **nie są wpisane na sztywno w kodzie**, aplikacja odczytuje je ze zmiennych środowiskowych (`VITE_API_BASE_URL`, `DB_HOST`, `DB_*`, `CORS_ALLOWED_ORIGINS`), a domena aplikacji w GitHub Actions ze zmiennej `APP_DOMAIN`.
-- Pliki z prawdziwymi wartościami (`.env`, `.env.local`) nie trafiają do repozytorium. W GCP hasło do bazy jest w Secret Manager.
-
----
-
-## 🔀 Praca z repozytorium i CI/CD
-
-- Praca na gałęziach `feature/<nazwa>`, bez bezpośrednich commitów do `main`.
-- Każda zmiana trafia do `main` przez Pull Request podpięty pod Issue z tablicy projektu.
-- Workflow `CI` (GitHub Actions) uruchamia się dla każdego PR: Gitleaks, Trivy, frontend (`npm ci`, `lint`, `test`, `build`) oraz backend (`mvn verify`). Zielony status jest warunkiem merge.
-- Po merge do `main` workflow `CD Deploy to GCP` ponownie uruchamia CI i dopiero po jego sukcesie wdraża aplikację, a na końcu uruchamia testy API i E2E na produkcji (opis w sekcji Testy integracyjne i E2E).
+- Adresy usług (URL API, adres bazy danych) nie są wpisane na sztywno w kodzie. Aplikacja odczytuje je ze zmiennych środowiskowych (`VITE_API_BASE_URL`, `DB_*`, `CORS_ALLOWED_ORIGINS`), a workflow CD ze zmiennych repozytorium (`APP_DOMAIN`, `GCP_PROJECT_ID`) i sekretów GitHub (`GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_RUN_SA`).
+- Szablony zmiennych: `backend/.env.example` i `frontend/.env.example`. Pliki z prawdziwymi wartościami (`.env`, `.env.local`, `terraform.tfvars`, stan Terraform) są w `.gitignore`.
+- W repozytorium nie ma katalogów `node_modules/`, `dist/`, `target/`, raportów testów ani plików IDE.
+- Gitleaks sprawdza każdy Pull Request i każde wdrożenie. Plik `.gitleaksignore` zawiera tylko odciski dwóch fikcyjnych wartości z kontrolowanego testu wycieku z Bloku 07 (PR #17, nigdy nie scalony do `main`, gałąź testowa usunięta). Nie były to prawdziwe klucze ani hasła.
+- Kod źródłowy nie zawiera zakomentowanych bloków ani logów diagnostycznych (`console.log`, `System.out`). Usunięto nieużywane skrypty wdrożenia na maszyny wirtualne `budget-web-1` i `budget-api-1` (zastąpione przez Cloud Storage i Cloud Run w Bloku 08).

@@ -1,1 +1,17 @@
 .env
+.env.*
+!.env.example
+node_modules/
+dist/
+target/
+.idea/
+.vscode/
+*.iml
+*.log
+*.tmp
+.DS_Store
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+docs/
