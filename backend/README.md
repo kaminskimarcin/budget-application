@@ -17,7 +17,7 @@ backend/
 ├── src/main/resources/
 │   ├── application.yml
 │   └── db/migration/ # Flyway: schemat i dane startowe
-├── deploy/           # wdrożenie VM DB i API w GCP
+├── deploy/           # wdrożenie VM bazy danych w GCP
 ├── Dockerfile
 ├── docker-compose.yml
 └── .env.example
@@ -34,12 +34,12 @@ backend/
 | DELETE | `/api/transactions/{id}` | usunięcie | 204 / 404 |
 
 Te same operacje dla `/api/budgets` i `/api/goals`. Nieoczekiwany błąd (np. brak połączenia z bazą) zwraca 500.
-Healthcheck: `GET /actuator/health`.
+Healthcheck: `GET /health` (200 lub 503 przy braku połączenia z bazą) oraz `GET /actuator/health`. Pełna specyfikacja API jest w głównym `README.md`.
 
 ## Konfiguracja
 
 Wszystkie dane dostępowe pochodzą ze zmiennych środowiskowych (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `CORS_ALLOWED_ORIGINS`).
-Lokalnie aplikacja wczytuje je z pliku `.env` (szablon: `.env.example`). Plik `.env` jest w `.gitignore`.
+Lokalnie aplikacja wczytuje je z pliku `.env` (szablon: `.env.example`, wartości działają lokalnie bez zmian). Plik `.env` jest w `.gitignore`.
 W GCP hasło bazy leży w Secret Manager (`budget-db-password`).
 
 ## Uruchomienie lokalne
@@ -52,16 +52,17 @@ curl http://localhost:8080/api/transactions
 
 Bez Dockera: uruchom PostgreSQL, uzupełnij `.env` i wykonaj `mvn spring-boot:run`. Testy: `mvn test`.
 
-## Wdrożenie w GCP (Cloud Shell)
+## Wdrożenie w GCP
+
+Baza danych (jednorazowo, Cloud Shell):
 
 ```bash
 bash deploy/deploy-db.sh
-bash deploy/deploy-api.sh
 ```
 
-| VM | Podsieć | IP | Tag | Publiczny IP |
+| Zasób | Podsieć | IP | Tag | Publiczny IP |
 |---|---|---|---|---|
-| `budget-db-1` (PostgreSQL 16 w Dockerze) | `budget-private-db` | 10.0.3.10 | `db` | brak |
-| `budget-api-1` (Spring Boot w Dockerze) | `budget-private-api` | 10.0.2.10 | `api` | brak |
+| VM `budget-db-1` (PostgreSQL 16 w Dockerze) | `budget-private-db` | 10.0.3.10 | `db` | brak |
+| Cloud Run `budget-api` | Direct VPC egress z `budget-private-api` | dynamiczny | `api` | brak, ruch tylko przez HTTPS Load Balancer |
 
-Ruch do bazy (5432) jest dozwolony tylko z podsieci API, a do API (8080) tylko z podsieci Web.
+API jest wdrażane automatycznie do Cloud Run przez workflow `CD Deploy to GCP` po każdym merge do `main`. Ruch do bazy (5432) jest dozwolony tylko z podsieci API.

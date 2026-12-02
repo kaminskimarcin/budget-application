@@ -1,6 +1,6 @@
 # Frontend – Budget Application
 
-React 19 + Vite, Bootstrap 5. Warstwa Web uruchamiana w podsieci publicznej `budget-public-web` (10.0.1.0/24). Wszystkie dane pochodzą z REST API (backend Spring Boot), bez danych makietowych.
+React 19 + Vite, Bootstrap 5. W chmurze zbudowane pliki statyczne są w Cloud Storage (`budget-companions-web`) za HTTPS Load Balancerem. Wszystkie dane pochodzą z REST API (backend Spring Boot), bez danych makietowych.
 
 ## Struktura
 
@@ -50,13 +50,15 @@ npm run build
 | Zmienna | Gdzie | Opis |
 |---------|-------|------|
 | `VITE_API_BASE_URL` | build (Vite) | adres API; lokalnie `http://localhost:8080/api`, w obrazie Docker domyślnie `/api` |
-| `API_UPSTREAM` | kontener Nginx | adres backendu, do którego Nginx przekazuje `/api/`, np. `http://10.0.2.10:8080` |
+| `API_UPSTREAM` | kontener Nginx (opcjonalnie) | adres backendu, do którego Nginx przekazuje `/api/`, np. `http://host.docker.internal:8080` |
 
-## Docker (Nginx + reverse proxy)
+## Docker (opcjonalnie, Nginx + reverse proxy)
 
 ```bash
 docker build -t budget-frontend .
 docker run --rm -p 8081:80 -e API_UPSTREAM=http://host.docker.internal:8080 budget-frontend
 ```
 
-`nginx.conf` jest szablonem: obraz `nginx` przy starcie podstawia `${API_UPSTREAM}`. Wdrożenie na `budget-web-1`: `bash deploy/deploy-gcp.sh`.
+`nginx.conf` jest szablonem: obraz `nginx` przy starcie podstawia `${API_UPSTREAM}`.
+
+Wdrożenie w chmurze robi workflow `CD Deploy to GCP`: `npm run build` z `VITE_API_BASE_URL=/api` i kopiowanie `dist/` do bucketu.
