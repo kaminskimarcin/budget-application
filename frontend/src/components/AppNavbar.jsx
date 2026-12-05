@@ -37,7 +37,7 @@ function AppNavbar({ routes, activePath, theme, onToggleTheme, version }) {
             ))}
           </ul>
           <div className="d-flex align-items-center gap-3 py-2 py-md-0">
-            <span className="navbar-text small d-none d-lg-inline">wersja {version}</span>
+            <span className="navbar-text small d-none d-lg-inline">v1.0.0-LIVE-DEMO · {version}</span>
             <button
               type="button"
               className="btn btn-sm btn-outline-light"
